@@ -1,0 +1,206 @@
+CREATE TABLE IF NOT EXISTS `usuarios` (
+	`id` INTEGER AUTO_INCREMENT,
+	`nombre` VARCHAR(100) NOT NULL,
+	`apellidos` VARCHAR(100) NOT NULL,
+	`email` VARCHAR(150) NOT NULL UNIQUE,
+	`password` VARCHAR(255) NOT NULL,
+	`rol` ENUM('ADMINISTRADOR', 'ADMINISTRATIVO', 'CLIENTE', 'MONITOR') NOT NULL DEFAULT 'CLIENTE',
+	`estado` ENUM('ACTIVO', 'INACTIVO', 'BLOQUEADO') NOT NULL DEFAULT 'ACTIVO',
+	`created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+	PRIMARY KEY(`id`)
+);
+
+CREATE TABLE IF NOT EXISTS `notificaciones` (
+	`id` INTEGER AUTO_INCREMENT,
+	`usuario_id` INTEGER NOT NULL,
+	`titulo` VARCHAR(150) NOT NULL,
+	`mensaje` TEXT NOT NULL,
+	`leida` BOOLEAN DEFAULT false,
+	`fecha_envio` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+	PRIMARY KEY(`id`)
+);
+
+CREATE TABLE IF NOT EXISTS `dispositivos_push` (
+	`id` INTEGER AUTO_INCREMENT,
+	`usuario_id` INTEGER NOT NULL,
+	`token` VARCHAR(500) NOT NULL UNIQUE,
+	`plataforma` ENUM('ANDROID', 'IOS', 'WEB') NOT NULL,
+	`created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+	PRIMARY KEY(`id`)
+);
+
+CREATE TABLE IF NOT EXISTS `ejercicios` (
+	`id` INTEGER AUTO_INCREMENT,
+	`nombre` VARCHAR(150) NOT NULL,
+	`grupo_muscular` VARCHAR(100) NOT NULL,
+	`descripcion` TEXT,
+	`url_imagen_gif` VARCHAR(255),
+	PRIMARY KEY(`id`)
+);
+
+CREATE TABLE IF NOT EXISTS `rutinas` (
+	`id` INTEGER AUTO_INCREMENT,
+	`titulo` VARCHAR(150) NOT NULL,
+	`descripcion` TEXT,
+	`nivel` ENUM('BASICO', 'INTERMEDIO', 'AVANZADO') DEFAULT 'INTERMEDIO',
+	`creador_id` INTEGER NOT NULL,
+	`cliente_id` INTEGER,
+	`created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+	PRIMARY KEY(`id`)
+);
+
+CREATE TABLE IF NOT EXISTS `rutina_ejercicio` (
+	`id` INTEGER AUTO_INCREMENT,
+	`rutina_id` INTEGER NOT NULL,
+	`ejercicio_id` INTEGER NOT NULL,
+	`orden` INTEGER NOT NULL,
+	`series_objetivo` INTEGER NOT NULL,
+	`repeticiones_objetivo` INTEGER NOT NULL,
+	`descanso_segundos` INTEGER DEFAULT 60,
+	PRIMARY KEY(`id`),
+	CONSTRAINT `uq_rutina_orden` UNIQUE (`rutina_id`, `orden`)
+);
+
+CREATE TABLE IF NOT EXISTS `entrenamientos_registrados` (
+	`id` INTEGER AUTO_INCREMENT,
+	`usuario_id` INTEGER NOT NULL,
+	`rutina_id` INTEGER,
+	`fecha` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+	`notas` TEXT,
+	PRIMARY KEY(`id`)
+);
+
+CREATE TABLE IF NOT EXISTS `series_registradas` (
+	`id` INTEGER AUTO_INCREMENT,
+	`entrenamiento_id` INTEGER NOT NULL,
+	`ejercicio_id` INTEGER NOT NULL,
+	`numero_serie` INTEGER NOT NULL,
+	`peso_kg` DECIMAL(5,2) NOT NULL,
+	`repeticiones` INTEGER NOT NULL,
+	PRIMARY KEY(`id`)
+);
+
+CREATE TABLE IF NOT EXISTS `cuotas` (
+	`id` INTEGER AUTO_INCREMENT,
+	`nombre` VARCHAR(100) NOT NULL,
+	`descripcion` TEXT,
+	`precio` DECIMAL(8,2) NOT NULL,
+	`duracion_dias` INTEGER NOT NULL,
+	PRIMARY KEY(`id`)
+);
+
+CREATE TABLE IF NOT EXISTS `suscripciones` (
+	`id` INTEGER AUTO_INCREMENT,
+	`usuario_id` INTEGER NOT NULL,
+	`cuota_id` INTEGER NOT NULL,
+	`fecha_inicio` DATE NOT NULL,
+	`fecha_fin` DATE NOT NULL,
+	`estado` ENUM('ACTIVA', 'PENDIENTE', 'FINALIZADA', 'CANCELADA') NOT NULL DEFAULT 'PENDIENTE',
+	PRIMARY KEY(`id`)
+);
+
+CREATE TABLE IF NOT EXISTS `pagos` (
+	`id` INTEGER AUTO_INCREMENT,
+	`suscripcion_id` INTEGER NOT NULL,
+	`monto` DECIMAL(8,2) NOT NULL,
+	`fecha_pago` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+	`stripe_payment_id` VARCHAR(255),
+	`estado` ENUM('PENDIENTE', 'COMPLETADO', 'FALLIDO', 'REEMBOLSADO') NOT NULL DEFAULT 'COMPLETADO',
+	PRIMARY KEY(`id`)
+);
+
+CREATE TABLE IF NOT EXISTS `clases` (
+	`id` INTEGER AUTO_INCREMENT,
+	`nombre` VARCHAR(150) NOT NULL,
+	`descripcion` TEXT,
+	`duracion_minutos` INTEGER NOT NULL,
+	PRIMARY KEY(`id`)
+);
+
+CREATE TABLE IF NOT EXISTS `horarios` (
+	`id` INTEGER AUTO_INCREMENT,
+	`clase_id` INTEGER NOT NULL,
+	`monitor_id` INTEGER NOT NULL,
+	`fecha_inicio` DATETIME NOT NULL,
+	`fecha_fin` DATETIME NOT NULL,
+	`plazas_totales` INTEGER NOT NULL,
+	PRIMARY KEY(`id`)
+);
+
+CREATE TABLE IF NOT EXISTS `reservas` (
+	`id` INTEGER AUTO_INCREMENT,
+	`horario_id` INTEGER NOT NULL,
+	`usuario_id` INTEGER NOT NULL,
+	`fecha_reserva` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+	`estado` ENUM('RESERVADA', 'CANCELADA', 'ASISTIO', 'NO_ASISTIO') NOT NULL DEFAULT 'RESERVADA',
+	PRIMARY KEY(`id`),
+	CONSTRAINT `uq_reserva_usuario` UNIQUE (`horario_id`, `usuario_id`)
+);
+
+ALTER TABLE `notificaciones`
+ADD FOREIGN KEY(`usuario_id`) REFERENCES `usuarios`(`id`)
+ON UPDATE CASCADE ON DELETE CASCADE;
+
+ALTER TABLE `dispositivos_push`
+ADD FOREIGN KEY(`usuario_id`) REFERENCES `usuarios`(`id`)
+ON UPDATE CASCADE ON DELETE CASCADE;
+
+ALTER TABLE `rutinas`
+ADD FOREIGN KEY(`creador_id`) REFERENCES `usuarios`(`id`)
+ON UPDATE CASCADE ON DELETE RESTRICT;
+
+ALTER TABLE `rutinas`
+ADD FOREIGN KEY(`cliente_id`) REFERENCES `usuarios`(`id`)
+ON UPDATE CASCADE ON DELETE SET NULL;
+
+ALTER TABLE `rutina_ejercicio`
+ADD FOREIGN KEY(`rutina_id`) REFERENCES `rutinas`(`id`)
+ON UPDATE CASCADE ON DELETE CASCADE;
+
+ALTER TABLE `rutina_ejercicio`
+ADD FOREIGN KEY(`ejercicio_id`) REFERENCES `ejercicios`(`id`)
+ON UPDATE CASCADE ON DELETE RESTRICT;
+
+ALTER TABLE `entrenamientos_registrados`
+ADD FOREIGN KEY(`usuario_id`) REFERENCES `usuarios`(`id`)
+ON UPDATE CASCADE ON DELETE RESTRICT;
+
+ALTER TABLE `entrenamientos_registrados`
+ADD FOREIGN KEY(`rutina_id`) REFERENCES `rutinas`(`id`)
+ON UPDATE CASCADE ON DELETE SET NULL;
+
+ALTER TABLE `series_registradas`
+ADD FOREIGN KEY(`entrenamiento_id`) REFERENCES `entrenamientos_registrados`(`id`)
+ON UPDATE CASCADE ON DELETE CASCADE;
+
+ALTER TABLE `series_registradas`
+ADD FOREIGN KEY(`ejercicio_id`) REFERENCES `ejercicios`(`id`)
+ON UPDATE CASCADE ON DELETE RESTRICT;
+
+ALTER TABLE `suscripciones`
+ADD FOREIGN KEY(`usuario_id`) REFERENCES `usuarios`(`id`)
+ON UPDATE CASCADE ON DELETE RESTRICT;
+
+ALTER TABLE `suscripciones`
+ADD FOREIGN KEY(`cuota_id`) REFERENCES `cuotas`(`id`)
+ON UPDATE CASCADE ON DELETE RESTRICT;
+
+ALTER TABLE `pagos`
+ADD FOREIGN KEY(`suscripcion_id`) REFERENCES `suscripciones`(`id`)
+ON UPDATE CASCADE ON DELETE RESTRICT;
+
+ALTER TABLE `horarios`
+ADD FOREIGN KEY(`clase_id`) REFERENCES `clases`(`id`)
+ON UPDATE CASCADE ON DELETE CASCADE;
+
+ALTER TABLE `horarios`
+ADD FOREIGN KEY(`monitor_id`) REFERENCES `usuarios`(`id`)
+ON UPDATE CASCADE ON DELETE RESTRICT;
+
+ALTER TABLE `reservas`
+ADD FOREIGN KEY(`horario_id`) REFERENCES `horarios`(`id`)
+ON UPDATE CASCADE ON DELETE CASCADE;
+
+ALTER TABLE `reservas`
+ADD FOREIGN KEY(`usuario_id`) REFERENCES `usuarios`(`id`)
+ON UPDATE CASCADE ON DELETE CASCADE;
